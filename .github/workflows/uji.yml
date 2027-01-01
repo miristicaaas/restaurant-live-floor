@@ -1,24 +1,92 @@
 name: Uji
 
-on: push
+on:
+  push:
+  pull_request:
 
 permissions:
   contents: read
 
 jobs:
-  kunci:
-    name: Kunci versi paket
+  api:
+    name: API (Laravel)
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: restaurant
+          POSTGRES_PASSWORD: kata-sandi-ci
+          POSTGRES_DB: restaurant_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd="pg_isready -U restaurant"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    env:
+      DB_USERNAME: restaurant
+      DB_PASSWORD: kata-sandi-ci
+    defaults:
+      run:
+        working-directory: api
     steps:
       - uses: actions/checkout@v7
       - uses: shivammathur/setup-php@v2
-        with: { php-version: '8.4', extensions: 'pdo_pgsql, pcntl', coverage: none }
+        with:
+          php-version: '8.4'
+          extensions: pdo_pgsql, pcntl
+          coverage: none
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - run: cp .env.example .env && php artisan key:generate
+      - name: Tes otomatis
+        run: php artisan test
+      - name: Gaya kode
+        run: vendor/bin/pint --test
+      - name: Kerentanan paket
+        run: composer audit
+
+  web:
+    name: Web (React)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
-        with: { node-version: 24 }
-      - run: composer update --no-install --no-interaction --working-dir=api
-      - run: npm install --package-lock-only --no-audit --no-fund --prefix web
-      - name: Cetak hasil
-        run: |
-          echo LOCKMULAI; gzip -9c api/composer.lock | base64 -w 200; echo LOCKSELESAI
-          echo WEBMULAI; gzip -9c web/package-lock.json | base64 -w 200; echo WEBSELESAI
+        with:
+          node-version: 24
+      - run: npm ci --no-audit --no-fund
+      - name: Tes otomatis
+        run: npm test
+      - name: Periksa tipe dan bangun
+        run: npm run build
+      - name: Kerentanan paket
+        run: npm audit
+
+  sistem:
+    name: Seluruh sistem (Docker)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Jalankan semua layanan
+        run: docker compose up --build --detach --wait --wait-timeout 240
+      - name: Empat layar berubah bersama di browser
+        working-directory: tests
+        run: npm install --no-save --no-audit --no-fund playwright-core@1 && node alur-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tangkapan-layar
+          path: tests/tangkapan-layar
+          retention-days: 7
+      - name: Satu meja tidak bisa dipesan dua kali
+        run: node tests/reservasi-bersamaan.mjs
+      - name: Log bila gagal
+        if: failure()
+        run: docker compose logs --tail 100

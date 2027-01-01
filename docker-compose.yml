@@ -1,0 +1,90 @@
+name: restaurant-live-floor
+
+x-api: &api
+  build:
+    context: .
+    dockerfile: docker/api.Dockerfile
+  image: restaurant-live-floor-api
+  restart: unless-stopped
+  environment: &api-env
+    APP_ENV: ${APP_ENV:-local}
+    APP_KEY: ${APP_KEY:-}
+    APP_DEBUG: "false"
+    APP_URL: ${APP_URL:-http://localhost:8080}
+    LOG_CHANNEL: stderr
+    DB_CONNECTION: pgsql
+    DB_HOST: db
+    DB_DATABASE: restaurant
+    DB_USERNAME: restaurant
+    DB_PASSWORD: ${DB_PASSWORD:-sandi-lokal}
+    SESSION_DRIVER: database
+    SESSION_ENCRYPT: "true"
+    SESSION_LIFETIME: 720
+    SESSION_SECURE_COOKIE: ${SESSION_SECURE_COOKIE:-false}
+    CACHE_STORE: database
+    DEMO_MODE: ${DEMO_MODE:-true}
+    BROADCAST_CONNECTION: reverb
+    REVERB_APP_ID: selasar
+    REVERB_APP_KEY: ${REVERB_APP_KEY:-kunci-lokal}
+    REVERB_APP_SECRET: ${REVERB_APP_SECRET:-rahasia-lokal}
+    REVERB_HOST: reverb
+    REVERB_PORT: 8080
+    REVERB_SCHEME: http
+  volumes:
+    - files:/app/storage/app
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: restaurant
+      POSTGRES_USER: restaurant
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-sandi-lokal}
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: pg_isready -U restaurant
+      interval: 3s
+      retries: 20
+
+  api:
+    <<: *api
+    depends_on:
+      db: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@fsockopen('127.0.0.1', 9000) ? 0 : 1);"]
+      interval: 3s
+      retries: 40
+
+  reverb:
+    <<: *api
+    command: php artisan reverb:start --host=0.0.0.0 --port=8080
+    depends_on:
+      api: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@fsockopen('127.0.0.1', 8080) ? 0 : 1);"]
+      interval: 3s
+      retries: 20
+
+  # Melepas reservasi yang tidak datang, dan menjalankan simulasi di mode peragaan.
+  scheduler:
+    <<: *api
+    command: php artisan schedule:work
+    depends_on:
+      api: { condition: service_healthy }
+
+  web:
+    build:
+      context: .
+      dockerfile: docker/web.Dockerfile
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${PORT:-8080}:80"
+    depends_on:
+      api: { condition: service_healthy }
+      reverb: { condition: service_healthy }
+
+volumes:
+  database:
+  files:
