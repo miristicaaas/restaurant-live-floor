@@ -49,6 +49,9 @@ class ReservationService
     /**
      * Meja terkecil yang cukup dicoba lebih dulu. Bila meja itu direbut permintaan lain pada saat yang sama,
      * PostgreSQL menolak barisnya (23P01) dan meja berikutnya dicoba.
+     *
+     * Baris mejanya dikunci dulu supaya permintaan untuk meja yang sama mengantre. Tanpa kunci ini, sisipan yang
+     * serentak saling menunggu di exclusion constraint dan sebagian berakhir sebagai deadlock (40P01).
      */
     public function book(string $name, string $phone, int $partySize, CarbonImmutable $startsAt): Reservation
     {
@@ -60,6 +63,7 @@ class ReservationService
         foreach ($tables->filter(fn (DiningTable $table) => $this->isFree($busy, $table->id, $startsAt, $endsAt)) as $table) {
             try {
                 return DB::transaction(function () use ($name, $phone, $partySize, $startsAt, $endsAt, $table): Reservation {
+                    DiningTable::query()->whereKey($table->id)->lockForUpdate()->firstOrFail();
                     $reservation = Reservation::create([
                         'code' => Str::upper(Str::random(8)),
                         'name' => $name,

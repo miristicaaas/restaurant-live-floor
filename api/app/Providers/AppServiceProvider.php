@@ -23,6 +23,7 @@ class AppServiceProvider extends ServiceProvider
         Model::shouldBeStrict(! $this->app->isProduction());
 
         RateLimiter::for('public', fn (Request $request) => Limit::perMinute(240)->by($request->ip()));
-        RateLimiter::for('reservations', fn (Request $request) => Limit::perMinute(20)->by($request->ip()));
+        // Dilonggarkan di mode peragaan agar uji reservasi bersamaan bisa dijalankan dari satu komputer.
+        RateLimiter::for('reservations', fn (Request $request) => Limit::perMinute(config('restaurant.demo') ? 200 : 20)->by($request->ip()));
     }
 }

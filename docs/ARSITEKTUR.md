@@ -52,7 +52,7 @@ Pemeriksaan di kode memberi pesan yang jelas. Database menjadi penjaga terakhir 
 | Satu ketukan, satu pesanan | `client_key` unik dan kunci baris pada kunjungan |
 | Total sama dengan jumlah bagiannya | `CHECK (total = subtotal + service + tax)` |
 
-Saat memesan, meja terkecil yang cukup dicoba lebih dulu. Bila PostgreSQL menolaknya (kode `23P01`), meja berikutnya dicoba. Tidak ada kunci untuk seluruh jadwal, jadi tamu yang memesan meja berbeda tidak saling menunggu.
+Saat memesan, meja terkecil yang cukup dicoba lebih dulu. Bila PostgreSQL menolaknya (kode `23P01`), meja berikutnya dicoba. Sebelum menyisipkan, baris meja itu dikunci dulu. Tanpa kunci, *exclusion constraint* tetap mencegah pesanan ganda, tetapi sisipan yang serentak bisa saling menunggu sampai PostgreSQL membatalkannya sebagai *deadlock*, dan tamu melihat kesalahan server, bukan pesan bahwa jamnya penuh. Kuncinya per meja, jadi tamu yang memesan meja berbeda tidak saling menunggu.
 
 Kunci meja selalu diambil dalam urutan `id`, supaya dua pelayan yang memindahkan tamu ke arah berlawanan tidak saling mengunci.
 

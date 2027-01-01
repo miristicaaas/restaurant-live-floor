@@ -58,7 +58,7 @@ GitHub Actions menjalankan semuanya pada setiap perubahan:
 | API | Aturan meja, pesanan, reservasi, hak akses, dan simulasi sehari penuh, dengan PostgreSQL asli |
 | Web | Sambungan langsung, warna denah, keranjang, dan jam simulasi |
 | Empat layar | Chrome membuka empat layar sekaligus dan memeriksa perubahan di satu layar muncul di layar lain |
-| Reservasi bersamaan | 16 permintaan serentak untuk satu meja: tepat satu yang berhasil |
+| Reservasi bersamaan | Lima putaran, 16 permintaan serentak untuk satu meja: tepat satu berhasil, sisanya ditolak dengan pesan yang jelas |
 
 Menjalankan sendiri, setelah `docker compose up -d`:
 
