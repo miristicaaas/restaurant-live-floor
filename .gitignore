@@ -1,0 +1,14 @@
+.DS_Store
+.idea/
+.vscode/
+*.log
+.env
+.env.*
+!.env.example
+/api/vendor/
+/api/.phpunit.cache/
+/api/.phpunit.result.cache
+/web/node_modules/
+/web/dist/
+/tests/node_modules/
+/tests/tangkapan-layar/

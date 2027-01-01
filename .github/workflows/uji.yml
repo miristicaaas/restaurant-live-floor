@@ -1,0 +1,24 @@
+name: Uji
+
+on: push
+
+permissions:
+  contents: read
+
+jobs:
+  kunci:
+    name: Kunci versi paket
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with: { php-version: '8.4', extensions: 'pdo_pgsql, pcntl', coverage: none }
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - run: composer update --no-install --no-interaction --working-dir=api
+      - run: npm install --package-lock-only --no-audit --no-fund --prefix web
+      - name: Cetak hasil
+        run: |
+          echo LOCKMULAI; gzip -9c api/composer.lock | base64 -w 200; echo LOCKSELESAI
+          echo WEBMULAI; gzip -9c web/package-lock.json | base64 -w 200; echo WEBSELESAI
